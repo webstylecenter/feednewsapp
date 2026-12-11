@@ -20,6 +20,7 @@ use App\Shared\Http\PublicUrlGuard;
 use App\User\Entity\User;
 use DateTime;
 use DateTimeImmutable;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use RuntimeException;
@@ -69,8 +70,7 @@ final readonly class FeedService
         $this->entityManager->persist($subscription);
         $this->entityManager->flush();
 
-        $this->persistParsedItems($feed, $parsedFeed);
-        $this->entityManager->flush();
+        $this->importParsedFeed($feed, $parsedFeed);
 
         return $subscription;
     }
@@ -138,15 +138,20 @@ final readonly class FeedService
             return 0;
         }
 
-        if ($feed->getName() === '') {
-            $feed->setName($parsedFeed->title);
-        }
+        return $this->importParsedFeed($feed, $parsedFeed);
+    }
 
-        $newItems = $this->persistParsedItems($feed, $parsedFeed);
-        $feed->setUpdatedAt(new DateTime());
-        $this->entityManager->flush();
+    public function importParsedFeed(Feed $feed, ParsedFeed $parsedFeed): int
+    {
+        return $this->entityManager->wrapInTransaction(function () use ($feed, $parsedFeed): int {
+            $this->entityManager->lock($feed, LockMode::PESSIMISTIC_WRITE);
+            if ($feed->getName() === '') {
+                $feed->setName($parsedFeed->title);
+            }
 
-        return $newItems;
+            $feed->setUpdatedAt(new DateTime());
+            return $this->persistParsedItems($feed, $parsedFeed);
+        });
     }
 
     public function createManualItem(
@@ -327,13 +332,18 @@ final readonly class FeedService
         /** @var list<string> $uniqueGuids */
         $uniqueGuids = array_values(array_unique($guids));
         $existingGuids = $this->feedItemRepository->findExistingGuidMap($feed, $uniqueGuids);
-        $seenGuids = [];
         $subscriptions = null;
         $newItems = 0;
 
         foreach ($parsedFeed->items as $parsedItem) {
             $guid = $this->normalizeGuid($parsedItem->guid);
-            if (isset($existingGuids[$guid]) || isset($seenGuids[$guid])) {
+            if (isset($existingGuids[$guid])) {
+                continue;
+            }
+
+            // The column collation can match a differently spelled GUID missed by the exact-key batch lookup.
+            if ($this->feedItemRepository->count(['feed' => $feed, 'guid' => $guid]) > 0) {
+                $existingGuids[$guid] = true;
                 continue;
             }
 
@@ -343,7 +353,7 @@ final readonly class FeedService
                 continue;
             }
 
-            $seenGuids[$guid] = true;
+            $existingGuids[$guid] = true;
             $feedItem = $this->createFeedItem($feed, $parsedItem, $guid, $safeUrl);
             $this->entityManager->persist($feedItem);
 
@@ -357,6 +367,8 @@ final readonly class FeedService
                 );
             }
 
+            // Make this GUID visible to subsequent comparisons within the same transaction.
+            $this->entityManager->flush();
             ++$newItems;
         }
 

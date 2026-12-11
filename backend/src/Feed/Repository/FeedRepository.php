@@ -31,6 +31,20 @@ final class FeedRepository extends ServiceEntityRepository
         return $feeds;
     }
 
+    /** @return list<int> */
+    public function findIdsOldestUpdatedFirst(): array
+    {
+        /** @var list<int> $ids */
+        $ids = $this->createQueryBuilder('feed')
+            ->select('feed.id')
+            ->orderBy('feed.updatedAt', 'ASC')
+            ->addOrderBy('feed.id', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $ids;
+    }
+
     /** @return list<Feed> */
     public function findOldestUpdatedFirst(): array
     {
