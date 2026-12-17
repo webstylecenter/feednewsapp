@@ -1,20 +1,22 @@
-<script setup>
+<script setup lang="ts">
 import DOMPurify from 'dompurify';
 import { Readability } from '@mozilla/readability';
 import { computed } from 'vue';
 
-const props = defineProps({
-    source: {
-        type: Object,
-        required: true,
-    },
-    compact: {
-        type: Boolean,
-        default: false,
-    },
+interface ArticleSource {
+    html: string;
+    url: string;
+    mainImage?: string | null;
+}
+
+const props = withDefaults(defineProps<{
+    source: ArticleSource;
+    compact?: boolean;
+}>(), {
+    compact: false,
 });
 
-function absoluteUrl(value, baseUrl) {
+function absoluteUrl(value: string | null | undefined, baseUrl: string): string {
     if (!value) return '';
 
     try {
@@ -25,21 +27,21 @@ function absoluteUrl(value, baseUrl) {
     }
 }
 
-function normalizeSrcset(value, baseUrl) {
+function normalizeSrcset(value: string | null, baseUrl: string): string {
     if (!value) return '';
 
     return value
         .split(',')
         .map((candidate) => {
             const parts = candidate.trim().split(/\s+/);
-            const url = absoluteUrl(parts.shift() || '', baseUrl);
+            const url = absoluteUrl(parts.shift() ?? '', baseUrl);
             return url ? [url, ...parts].join(' ') : '';
         })
         .filter(Boolean)
         .join(', ');
 }
 
-function prepareDocument(html, baseUrl) {
+function prepareDocument(html: string, baseUrl: string): Document {
     const document = new DOMParser().parseFromString(html, 'text/html');
     const base = document.createElement('base');
     base.href = baseUrl;
@@ -63,7 +65,7 @@ function prepareDocument(html, baseUrl) {
     return document;
 }
 
-function normalizeContent(content, baseUrl) {
+function normalizeContent(content: string, baseUrl: string): string {
     const document = new DOMParser().parseFromString(`<main>${content}</main>`, 'text/html');
     const root = document.querySelector('main');
     if (!root) return '';
@@ -98,24 +100,10 @@ function normalizeContent(content, baseUrl) {
     });
 
     return DOMPurify.sanitize(root.innerHTML, {
-      ADD_ATTR: ['target'],
-      FORBID_TAGS: [
-        'script',
-        'style',
-        'iframe',
-        'object',
-        'embed',
-        'form',
-        'input',
-        'button',
-        'textarea',
-        'select',
-      ],
-      FORBID_ATTR: [
-        'style',
-        'srcdoc',
-      ],
-      ALLOW_DATA_ATTR: false,
+        ADD_ATTR: ['target'],
+        FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select'],
+        FORBID_ATTR: ['style', 'srcdoc'],
+        ALLOW_DATA_ATTR: false,
     });
 }
 
@@ -126,14 +114,14 @@ const article = computed(() => {
         keepClasses: false,
     }).parse();
 
-    if (!parsed?.content || parsed.textContent.trim().length < 80) {
+    if (!parsed?.content || (parsed.textContent?.trim().length ?? 0) < 80) {
         return null;
     }
 
     return {
-        title: parsed.title || '',
-        byline: parsed.byline || '',
-        excerpt: parsed.excerpt || '',
+        title: parsed.title ?? '',
+        byline: parsed.byline ?? '',
+        excerpt: parsed.excerpt ?? '',
         content: normalizeContent(parsed.content, props.source.url),
     };
 });
