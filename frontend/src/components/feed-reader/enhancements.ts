@@ -63,9 +63,10 @@ function ensureThemeToggle(shell: HTMLElement): void {
         button.className = 'icon-button theme-toggle';
         button.dataset.themeToggle = 'true';
         headerActions.insertBefore(button, headerActions.querySelector('.profile-wrap'));
-        button.addEventListener('click', () => {
+        const createdButton = button;
+        createdButton.addEventListener('click', () => {
             toggleTheme();
-            syncThemeToggle(button);
+            syncThemeToggle(createdButton);
         });
     }
 
@@ -231,7 +232,7 @@ function createFilterPanel(sidebar: HTMLElement, select: HTMLSelectElement, shel
     const tagPanel = panel.querySelector<HTMLElement>('.glass-tag-options');
     if (tagPanel) renderTagOptions(sidebar, select, tagPanel, shell);
 
-    for (const button of panel.querySelectorAll('.glass-filter-tabs button')) {
+    for (const button of panel.querySelectorAll<HTMLButtonElement>('.glass-filter-tabs button')) {
         button.addEventListener('click', () => {
             const tab = button.dataset.filterTab || 'tags';
             activateFilterTab(panel, tab);
@@ -344,7 +345,7 @@ function ensureReaderLoadingAction(shell: HTMLElement): void {
     button.className = 'primary reader-loading-original';
     button.textContent = 'Open originele website ↗';
     button.addEventListener('click', () => {
-        shell.querySelector('.content-toolbar-actions button[title="Open original website"]')?.click();
+        shell.querySelector<HTMLButtonElement>('.content-toolbar-actions button[title="Open original website"]')?.click();
     });
     loading.append(button);
 }

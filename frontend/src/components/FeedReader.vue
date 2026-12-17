@@ -439,7 +439,7 @@ async function togglePinnedList(): Promise<void> {
             const feedFilter = selectedFeedSource.value
                 ? `?feed=${encodeURIComponent(selectedFeedSource.value)}`
                 : '';
-            pinnedItems.value = (await api(`/api/feed/pinned${feedFilter}`)).items;
+            pinnedItems.value = (await api<{ items: ReaderFeedItem[] }>(`/api/feed/pinned${feedFilter}`)).items;
         } finally {
             pinnedLoading.value = false;
         }
@@ -948,7 +948,7 @@ onBeforeUnmount(() => {
 
         <dialog ref="addDialog" class="modal">
             <form class="dialog-form" @submit.prevent="addItem">
-                <header><h2>Save a link</h2><button type="button" class="icon-button" @click="addDialog.close()">×</button></header>
+                <header><h2>Save a link</h2><button type="button" class="icon-button" @click="addDialog?.close()">×</button></header>
                 <label>URL<input v-model.trim="addForm.url" type="url" required @blur="metadata"></label>
                 <label>Title<input v-model.trim="addForm.title"></label>
                 <label>Description<textarea v-model.trim="addForm.description" rows="4"></textarea></label>
@@ -958,7 +958,7 @@ onBeforeUnmount(() => {
 
         <dialog ref="tagDialog" class="modal">
             <div class="dialog-form">
-                <header><h2>Tag item</h2><button class="icon-button" @click="tagDialog.close()">×</button></header>
+                <header><h2>Tag item</h2><button class="icon-button" @click="tagDialog?.close()">×</button></header>
                 <button
                     class="tag-option"
                     :class="{ selected: (selectedItem?.tagUuid ?? null) === null }"

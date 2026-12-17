@@ -74,7 +74,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onPopState));
     <OfflinePage v-else-if="path === '/offline'" @navigate="navigate" />
     <AuthPage
         v-else-if="!session?.user"
-        :oauth="session?.oauth"
+        :oauth="session?.oauth ?? {}"
         :initial-mode="path === '/register' ? 'register' : 'login'"
         @authenticated="authenticated"
         @navigate="navigate"

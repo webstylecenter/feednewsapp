@@ -153,4 +153,5 @@ export interface ArticleSource {
     html: string;
     url: string;
     mainImage?: string | null;
+    siteName?: string | null;
 }

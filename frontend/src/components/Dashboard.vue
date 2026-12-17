@@ -184,8 +184,8 @@ async function loadStatistics(): Promise<void> {
 
 async function refreshFeedManagement(): Promise<void> {
     const [dashboardData, settingsData] = await Promise.all([
-        api('/api/dashboard'),
-        api('/api/settings'),
+        api<DashboardResponse>('/api/dashboard'),
+        api<SettingsResponse>('/api/settings'),
     ]);
 
     data.value.feeds = dashboardData.feeds;
@@ -320,7 +320,7 @@ function markFaviconFailed(key: string): void {
 }
 
 function showFavicon(feed: DashboardFeed): boolean {
-    return feed.url && faviconUrl(feed.url) !== '' && !failedFavicons.value.has(feed.source);
+    return feed.url !== '' && faviconUrl(feed.url) !== '' && !failedFavicons.value.has(feed.source);
 }
 
 onMounted(() => {

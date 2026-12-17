@@ -2,6 +2,10 @@
 import Dashboard from './Dashboard.vue';
 
 const emit = defineEmits<{ navigate: [path: string] }>();
+
+function selectFeed(source: string): void {
+    emit('navigate', `/feed/${source}`);
+}
 </script>
 
 <template>
@@ -11,6 +15,6 @@ const emit = defineEmits<{ navigate: [path: string] }>();
             <h1>Dashboard</h1>
             <span></span>
         </header>
-        <Dashboard @select-feed="(source) => emit('navigate', `/feed/${source}`)" />
+        <Dashboard @select-feed="selectFeed" />
     </section>
 </template>

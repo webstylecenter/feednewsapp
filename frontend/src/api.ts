@@ -65,7 +65,7 @@ async function apiRequest<T>(path: string, options: ApiOptions, retryInvalidCsrf
         ...requestOptions,
         method,
         headers,
-        body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+        body: body === undefined ? null : body instanceof FormData ? body : JSON.stringify(body),
     });
 
     const contentType = response.headers.get('content-type') ?? '';
