@@ -1,18 +1,16 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { api } from '../api';
+import type { ArticleSource, FeedItemsPage, ReaderFeedItem, ReaderTag, SettingsResponse, User, WeatherForecast } from '../types';
 import { applyTheme } from '../theme';
 import Dashboard from './Dashboard.vue';
 import ArticleReader from './ArticleReader.vue';
 import { faviconUrl, weatherIcon } from '../presentation';
 
-const props = defineProps({
-    user: { type: Object, required: true },
-    path: { type: String, default: '/' },
-});
-const emit = defineEmits(['navigate', 'logout']);
+const props = withDefaults(defineProps<{ user: User; path?: string }>(), { path: '/' });
+const emit = defineEmits<{ navigate: [path: string]; logout: [] }>();
 
-function openScreensaver() {
+function openScreensaver(): void {
     if (document.fullscreenEnabled && !document.fullscreenElement) {
         void document.documentElement.requestFullscreen().catch(() => {});
     }
@@ -20,57 +18,57 @@ function openScreensaver() {
     emit('navigate', '/screensaver');
 }
 
-const items = ref([]);
-const pinnedItems = ref([]);
+const items = ref<ReaderFeedItem[]>([]);
+const pinnedItems = ref<ReaderFeedItem[]>([]);
 const pinnedCount = ref(0);
 const showAllPinned = ref(false);
 const pinnedLoading = ref(false);
-const disappearingItemUuids = ref(new Set());
-const tags = ref([]);
-const failedFavicons = ref(new Set());
+const disappearingItemUuids = ref<Set<string>>(new Set());
+const tags = ref<ReaderTag[]>([]);
+const failedFavicons = ref<Set<string>>(new Set());
 const selectedFeedSource = ref('');
 const selectedFeedLabel = ref('');
 const activeTab = ref('recent');
 const selectedTag = ref('');
 const search = ref('');
 const page = ref(0);
-const nextPage = ref(null);
+const nextPage = ref<number | null>(null);
 const loading = ref(false);
 const currentUrl = ref('');
 const currentImageUrl = ref('');
 const currentTitle = ref('');
-const currentItem = ref(null);
-const weather = ref(null);
-const preferences = ref({});
+const currentItem = ref<ReaderFeedItem | null>(null);
+const weather = ref<WeatherForecast | null>(null);
+const preferences = ref<SettingsResponse['preferences']>({});
 const weatherOpen = ref(false);
 const calendarOpen = ref(false);
-const readerSource = ref(null);
+const readerSource = ref<ArticleSource | null>(null);
 const readerLoading = ref(false);
 const readerError = ref('');
 const pictureInPictureUrl = ref('');
-const pictureInPictureSource = ref(null);
+const pictureInPictureSource = ref<ArticleSource | null>(null);
 const pictureInPictureTitle = ref('');
 const focusMode = ref(false);
 const videoMode = ref(false);
 const menuOpen = ref(false);
-const addDialog = ref(null);
-const tagDialog = ref(null);
+const addDialog = ref<HTMLDialogElement | null>(null);
+const tagDialog = ref<HTMLDialogElement | null>(null);
 const addForm = ref({ url: '', title: '', description: '' });
-const selectedItem = ref(null);
+const selectedItem = ref<ReaderFeedItem | null>(null);
 const newTag = ref({ name: '', color: randomTagColor() });
-const sentinel = ref(null);
-const feedList = ref(null);
+const sentinel = ref<HTMLElement | null>(null);
+const feedList = ref<HTMLElement | null>(null);
 const weatherRevision = ref(Date.now());
 const pullDistance = ref(0);
 const pullRefreshing = ref(false);
-let observer;
-let refreshTimer;
+let observer: IntersectionObserver | undefined;
+let refreshTimer: number | undefined;
 let pointerStartX = 0;
 let pointerStartY = 0;
 let pointerSwiped = false;
 let pointerGestureActive = false;
 let longPressTriggered = false;
-let longPressTimer;
+let longPressTimer: number | undefined;
 let pullStartY = 0;
 let pullStartX = 0;
 let pullTracking = false;
@@ -85,20 +83,20 @@ const hasContent = computed(() => (
 ));
 const visibleItems = computed(() => [...pinnedItems.value, ...items.value]);
 
-function randomTagColor() {
+function randomTagColor(): string {
     const bytes = new Uint8Array(3);
     window.crypto.getRandomValues(bytes);
 
     return `#${Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function resetPinnedState() {
+function resetPinnedState(): void {
     pinnedItems.value = [];
     pinnedCount.value = 0;
     showAllPinned.value = false;
 }
 
-function markFaviconFailed(item) {
+function markFaviconFailed(item: ReaderFeedItem): void {
     const url = faviconUrl(item.url);
     if (!url) return;
 
@@ -107,23 +105,23 @@ function markFaviconFailed(item) {
     failedFavicons.value = failed;
 }
 
-function showFavicon(item) {
+function showFavicon(item: ReaderFeedItem): boolean {
     const url = faviconUrl(item.url);
 
     return url !== '' && !failedFavicons.value.has(url);
 }
 
-function feedSourceFromPath(path) {
+function feedSourceFromPath(path: string): string {
     const match = /^\/feed\/([^/]+)$/.exec(path);
     if (!match) return '';
 
-    const source = decodeURIComponent(match[1]);
+    const source = decodeURIComponent(match[1] ?? '');
     if (source === 'manual' || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(source)) return source;
 
     return '';
 }
 
-async function applyFeedSource(path) {
+async function applyFeedSource(path: string): Promise<void> {
     const source = feedSourceFromPath(path);
     if (source === selectedFeedSource.value) return;
 
@@ -134,15 +132,15 @@ async function applyFeedSource(path) {
     await loadRecent(true);
 }
 
-function clearFeedSource() {
+function clearFeedSource(): void {
     emit('navigate', '/');
 }
 
-function openDashboardFeed(source) {
+function openDashboardFeed(source: string): void {
     emit('navigate', `/feed/${source}`);
 }
 
-function youtubeVideoId(url) {
+function youtubeVideoId(url: string): string | null {
     try {
         const parsed = new URL(url);
         let videoId = '';
@@ -160,13 +158,13 @@ function youtubeVideoId(url) {
     }
 }
 
-function youtubeEmbedUrl(url) {
+function youtubeEmbedUrl(url: string): string | null {
     const videoId = youtubeVideoId(url);
 
     return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1` : null;
 }
 
-function directImageUrl(url) {
+function directImageUrl(url: string): string | null {
     try {
         const parsed = new URL(url);
         const imagePattern = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
@@ -182,11 +180,11 @@ function directImageUrl(url) {
     return null;
 }
 
-function isMobileDevice() {
+function isMobileDevice(): boolean {
     return window.matchMedia('(max-width: 800px)').matches;
 }
 
-function openMobileYoutube(url) {
+function openMobileYoutube(url: string): boolean {
     const videoId = youtubeVideoId(url);
     if (!videoId) return false;
 
@@ -200,7 +198,7 @@ function openMobileYoutube(url) {
     return true;
 }
 
-function pushReaderHistory() {
+function pushReaderHistory(): void {
     if (readerHistoryActive) return;
 
     window.history.pushState(
@@ -211,7 +209,7 @@ function pushReaderHistory() {
     readerHistoryActive = true;
 }
 
-function resetCurrent() {
+function resetCurrent(): void {
     currentUrl.value = '';
     currentImageUrl.value = '';
     currentItem.value = null;
@@ -223,14 +221,14 @@ function resetCurrent() {
     focusMode.value = false;
 }
 
-function onReaderPopState() {
+function onReaderPopState(): void {
     if (!readerHistoryActive || !hasContent.value) return;
 
     readerHistoryActive = false;
     resetCurrent();
 }
 
-function closeCurrent() {
+function closeCurrent(): void {
     if (readerHistoryActive && hasContent.value) {
         window.history.back();
         return;
@@ -239,7 +237,7 @@ function closeCurrent() {
     resetCurrent();
 }
 
-async function loadRecent(reset = false) {
+async function loadRecent(reset = false): Promise<void> {
     if (loading.value) return;
     loading.value = true;
     try {
@@ -251,7 +249,7 @@ async function loadRecent(reset = false) {
         const feedFilter = selectedFeedSource.value
             ? `&feed=${encodeURIComponent(selectedFeedSource.value)}`
             : '';
-        const data = await api(`/api/feed/items?page=${page.value}&limit=50${feedFilter}`);
+        const data = await api<FeedItemsPage>(`/api/feed/items?page=${page.value}&limit=50${feedFilter}`);
         items.value.push(...data.items);
         if (page.value === 0) {
             pinnedItems.value = data.pinnedItems || [];
@@ -270,7 +268,7 @@ async function loadRecent(reset = false) {
     }
 }
 
-async function switchTab(tab) {
+async function switchTab(tab: 'recent' | 'history'): Promise<void> {
     if (selectedFeedSource.value) {
         selectedFeedSource.value = '';
         selectedFeedLabel.value = '';
@@ -282,12 +280,12 @@ async function switchTab(tab) {
 
     resetPinnedState();
     if (tab === 'history') {
-        items.value = (await api('/api/feed/history')).items;
+        items.value = (await api<{ items: ReaderFeedItem[] }>('/api/feed/history')).items;
         nextPage.value = null;
     }
 }
 
-async function doSearch() {
+async function doSearch(): Promise<void> {
     if (search.value.trim().length < 2) return;
     if (selectedFeedSource.value) {
         selectedFeedSource.value = '';
@@ -297,11 +295,11 @@ async function doSearch() {
     activeTab.value = 'search';
     selectedTag.value = '';
     resetPinnedState();
-    items.value = (await api(`/api/feed/search?q=${encodeURIComponent(search.value.trim())}`)).items;
+    items.value = (await api<{ items: ReaderFeedItem[] }>(`/api/feed/search?q=${encodeURIComponent(search.value.trim())}`)).items;
     nextPage.value = null;
 }
 
-async function filterTag() {
+async function filterTag(): Promise<void> {
     if (selectedFeedSource.value) {
         selectedFeedSource.value = '';
         selectedFeedLabel.value = '';
@@ -310,15 +308,15 @@ async function filterTag() {
     if (!selectedTag.value) return loadRecent(true);
     activeTab.value = 'tag';
     resetPinnedState();
-    items.value = (await api(`/api/feed/tag/${selectedTag.value}`)).items;
+    items.value = (await api<{ items: ReaderFeedItem[] }>(`/api/feed/tag/${selectedTag.value}`)).items;
     nextPage.value = null;
 }
 
-async function loadTags() {
-    tags.value = (await api('/api/tags')).items;
+async function loadTags(): Promise<void> {
+    tags.value = (await api<{ items: ReaderTag[] }>('/api/tags')).items;
 }
 
-async function openItem(item) {
+async function openItem(item: ReaderFeedItem): Promise<void> {
     if (pointerSwiped) {
         pointerSwiped = false;
         return;
@@ -356,7 +354,7 @@ async function openItem(item) {
     videoMode.value = false;
     readerLoading.value = true;
     try {
-        readerSource.value = await api(`/api/feed/reader?url=${encodeURIComponent(item.url)}`);
+        readerSource.value = await api<ArticleSource>(`/api/feed/reader?url=${encodeURIComponent(item.url)}`);
     } catch (error) {
         readerError.value = error instanceof Error ? error.message : 'Het artikel kon niet worden geladen.';
     } finally {
@@ -364,7 +362,7 @@ async function openItem(item) {
     }
 }
 
-async function ensurePinnedPreview() {
+async function ensurePinnedPreview(): Promise<void> {
     if (showAllPinned.value || pinnedItems.value.length >= Math.min(3, pinnedCount.value)) {
         return;
     }
@@ -372,11 +370,11 @@ async function ensurePinnedPreview() {
     const feedFilter = selectedFeedSource.value
         ? `?feed=${encodeURIComponent(selectedFeedSource.value)}`
         : '';
-    const pinned = (await api(`/api/feed/pinned${feedFilter}`)).items;
+    const pinned = (await api<{ items: ReaderFeedItem[] }>(`/api/feed/pinned${feedFilter}`)).items;
     pinnedItems.value = pinned.slice(0, 3);
 }
 
-function sortRecentItems() {
+function sortRecentItems(): void {
     items.value.sort((left, right) => {
         const dateDifference = new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
 
@@ -384,7 +382,7 @@ function sortRecentItems() {
     });
 }
 
-function setItemDisappearing(itemUuid, disappearing) {
+function setItemDisappearing(itemUuid: string, disappearing: boolean): void {
     const next = new Set(disappearingItemUuids.value);
     if (disappearing) {
         next.add(itemUuid);
@@ -394,10 +392,10 @@ function setItemDisappearing(itemUuid, disappearing) {
     disappearingItemUuids.value = next;
 }
 
-async function togglePin(item) {
+async function togglePin(item: ReaderFeedItem): Promise<void> {
     const wasPinned = Boolean(item.pinned);
     const wasInPinnedSection = pinnedItems.value.some((pinnedItem) => pinnedItem.uuid === item.uuid);
-    const result = await api(`/api/feed/items/${item.uuid}/pin`, { method: 'PATCH' });
+    const result = await api<{ item: ReaderFeedItem; currentState: boolean }>(`/api/feed/items/${item.uuid}/pin`, { method: 'PATCH' });
     Object.assign(item, result.item);
 
     if (activeTab.value !== 'recent') {
@@ -413,7 +411,7 @@ async function togglePin(item) {
     }
 
     setItemDisappearing(item.uuid, true);
-    await new Promise((resolve) => window.setTimeout(resolve, 260));
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 260));
 
     pinnedItems.value = pinnedItems.value.filter((pinnedItem) => pinnedItem.uuid !== item.uuid);
     pinnedCount.value = Math.max(0, pinnedCount.value - 1);
@@ -428,7 +426,7 @@ async function togglePin(item) {
     await ensurePinnedPreview();
 }
 
-async function togglePinnedList() {
+async function togglePinnedList(): Promise<void> {
     if (showAllPinned.value) {
         showAllPinned.value = false;
         pinnedItems.value = pinnedItems.value.slice(0, 3);
@@ -450,11 +448,11 @@ async function togglePinnedList() {
     showAllPinned.value = true;
 }
 
-function openExternal(item) {
+function openExternal(item: ReaderFeedItem): void {
     window.open(item.url, '_blank', 'noopener,noreferrer');
 }
 
-async function openPictureInPicture(item) {
+async function openPictureInPicture(item: ReaderFeedItem): Promise<void> {
     pictureInPictureTitle.value = item.title;
     pictureInPictureSource.value = null;
     const youtubeUrl = youtubeEmbedUrl(item.url);
@@ -465,33 +463,33 @@ async function openPictureInPicture(item) {
 
     pictureInPictureUrl.value = '';
     try {
-        pictureInPictureSource.value = await api(`/api/feed/reader?url=${encodeURIComponent(item.url)}`);
+        pictureInPictureSource.value = await api<ArticleSource>(`/api/feed/reader?url=${encodeURIComponent(item.url)}`);
     } catch {
         window.open(item.url, '_blank', 'noopener,noreferrer');
         closePictureInPicture();
     }
 }
 
-function closePictureInPicture() {
+function closePictureInPicture(): void {
     pictureInPictureUrl.value = '';
     pictureInPictureSource.value = null;
     pictureInPictureTitle.value = '';
 }
 
-function toggleFocusMode() {
+function toggleFocusMode(): void {
     if (!hasContent.value) return;
     focusMode.value = !focusMode.value;
 }
 
-function clearLongPress() {
+function clearLongPress(): void {
     if (longPressTimer) {
         window.clearTimeout(longPressTimer);
         longPressTimer = undefined;
     }
 }
 
-function pointerDown(event, item) {
-    if (event.target.closest('.feed-pin, .feed-actions')) {
+function pointerDown(event: PointerEvent, item: ReaderFeedItem): void {
+    if (event.target instanceof Element && event.target.closest('.feed-pin, .feed-actions')) {
         pointerGestureActive = false;
         return;
     }
@@ -515,7 +513,7 @@ function pointerDown(event, item) {
     }
 }
 
-function pointerMove(event) {
+function pointerMove(event: PointerEvent): void {
     if (!pointerGestureActive) return;
 
     const deltaX = event.clientX - pointerStartX;
@@ -525,7 +523,7 @@ function pointerMove(event) {
     }
 }
 
-function pointerUp(event, item) {
+function pointerUp(event: PointerEvent, item: ReaderFeedItem): void {
     if (!pointerGestureActive) return;
 
     pointerGestureActive = false;
@@ -547,12 +545,12 @@ function pointerUp(event, item) {
     }
 }
 
-function pointerCancel() {
+function pointerCancel(): void {
     pointerGestureActive = false;
     clearLongPress();
 }
 
-function pullStart(event) {
+function pullStart(event: TouchEvent): void {
     if (
         activeTab.value !== 'recent'
         || loading.value
@@ -564,17 +562,23 @@ function pullStart(event) {
         return;
     }
 
-    pullStartY = event.touches[0].clientY;
-    pullStartX = event.touches[0].clientX;
+    const touch = event.touches.item(0);
+    if (!touch) return;
+
+    pullStartY = touch.clientY;
+    pullStartX = touch.clientX;
     pullTracking = true;
     pullDistance.value = 0;
 }
 
-function pullMove(event) {
+function pullMove(event: TouchEvent): void {
     if (!pullTracking || event.touches.length !== 1) return;
 
-    const deltaY = event.touches[0].clientY - pullStartY;
-    const deltaX = event.touches[0].clientX - pullStartX;
+    const touch = event.touches.item(0);
+    if (!touch) return;
+
+    const deltaY = touch.clientY - pullStartY;
+    const deltaX = touch.clientX - pullStartX;
     if (deltaY <= 0 || Math.abs(deltaX) > Math.abs(deltaY)) {
         pullDistance.value = 0;
         return;
@@ -583,7 +587,7 @@ function pullMove(event) {
     pullDistance.value = Math.min(90, deltaY * 0.5);
 }
 
-async function refreshItems() {
+async function refreshItems(): Promise<void> {
     if (pullRefreshing.value) return;
 
     pullRefreshing.value = true;
@@ -594,7 +598,7 @@ async function refreshItems() {
     }
 }
 
-async function pullEnd() {
+async function pullEnd(): Promise<void> {
     if (!pullTracking) return;
 
     const shouldRefresh = pullDistance.value >= 60;
@@ -605,58 +609,59 @@ async function pullEnd() {
     }
 }
 
-function tagForItem(item) {
+function tagForItem(item: ReaderFeedItem): ReaderTag | null {
     if (!item.tagUuid) return null;
     return tags.value.find((tag) => tag.uuid === item.tagUuid) || null;
 }
 
-function openTagDialog(item) {
+function openTagDialog(item: ReaderFeedItem): void {
     selectedItem.value = item;
     newTag.value.color = randomTagColor();
     tagDialog.value?.showModal();
 }
 
-async function assignTag(tagUuid) {
+async function assignTag(tagUuid: string | null): Promise<void> {
+    if (!selectedItem.value) return;
     await api('/api/tags/assign', { method: 'POST', body: { itemUuid: selectedItem.value.uuid, tagUuid } });
     selectedItem.value.tagUuid = tagUuid || null;
     await loadTags();
     tagDialog.value?.close();
 }
 
-async function createTag() {
+async function createTag(): Promise<void> {
     await api('/api/tags', { method: 'POST', body: newTag.value });
     newTag.value.name = '';
     newTag.value.color = randomTagColor();
     await loadTags();
 }
 
-async function addItem() {
+async function addItem(): Promise<void> {
     await api('/api/feed/items', { method: 'POST', body: addForm.value });
     await loadRecent(true);
     addForm.value = { url: '', title: '', description: '' };
     addDialog.value?.close();
 }
 
-async function metadata() {
+async function metadata(): Promise<void> {
     if (!addForm.value.url) return;
-    const result = await api('/api/feed/metadata', { method: 'POST', body: { url: addForm.value.url } });
+    const result = await api<{ data: { title: string; description: string } }>('/api/feed/metadata', { method: 'POST', body: { url: addForm.value.url } });
     addForm.value.title = result.data.title;
     addForm.value.description = result.data.description;
 }
 
-function openCurrentExternal() {
+function openCurrentExternal(): void {
     if (currentItem.value) window.open(currentItem.value.url, '_blank', 'noopener,noreferrer');
 }
 
-function openCurrentPopup() {
+function openCurrentPopup(): void {
     if (!currentItem.value) return;
     openPictureInPicture(currentItem.value);
 }
 
-async function loadHeaderData() {
+async function loadHeaderData(): Promise<void> {
     const [forecastResult, settingsResult] = await Promise.allSettled([
-        api('/api/weather'),
-        api('/api/settings'),
+        api<{ forecast: WeatherForecast }>('/api/weather'),
+        api<SettingsResponse>('/api/settings'),
     ]);
 
     if (forecastResult.status === 'fulfilled') {
@@ -666,11 +671,11 @@ async function loadHeaderData() {
 
     if (settingsResult.status === 'fulfilled') {
         preferences.value = settingsResult.value.preferences || {};
-        applyTheme(preferences.value.theme || 'auto');
+        applyTheme();
     }
 }
 
-async function importFromQuery() {
+async function importFromQuery(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
     const importedUrl = params.get('import');
     if (!importedUrl) return;
@@ -852,13 +857,13 @@ onBeforeUnmount(() => {
                         <button
                             class="tag-action"
                             :class="{ active: item.tagUuid }"
-                            :style="tagForItem(item) ? { '--tag-color': tagForItem(item).color } : undefined"
-                            :title="tagForItem(item) ? `Tag: ${tagForItem(item).name}` : 'Tag'"
+                            :style="tagForItem(item) ? { '--tag-color': tagForItem(item)?.color } : undefined"
+                            :title="tagForItem(item) ? `Tag: ${tagForItem(item)?.name}` : 'Tag'"
                             @click="openTagDialog(item)"
                         >
                             <template v-if="tagForItem(item)">
                                 <span class="feed-tag-dot"></span>
-                                {{ tagForItem(item).name }}
+                                {{ tagForItem(item)?.name }}
                             </template>
                             <template v-else>#</template>
                         </button>

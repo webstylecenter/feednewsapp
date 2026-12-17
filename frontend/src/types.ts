@@ -127,3 +127,30 @@ export interface DashboardStatistics {
     topFeeds: Array<{ name: string; count: number }>;
     topFeeds7Days: Array<{ name: string; count: number }>;
 }
+
+export interface ReaderFeedItem extends FeedItem {
+    color: string;
+    createdAt: string;
+    pinned: boolean;
+    tagUuid?: string | null;
+}
+
+export interface ReaderTag {
+    uuid: string;
+    name: string;
+    color: string;
+    count: number;
+}
+
+export interface FeedItemsPage {
+    items: ReaderFeedItem[];
+    pinnedItems?: ReaderFeedItem[];
+    pinnedCount?: number;
+    nextPage: number | null;
+}
+
+export interface ArticleSource {
+    html: string;
+    url: string;
+    mainImage?: string | null;
+}
