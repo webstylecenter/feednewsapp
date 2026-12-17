@@ -1,27 +1,28 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { api } from '../api';
+import type { ChecklistItem, DashboardFeed, DashboardResponse, DashboardStatistics, Feed, FeedPreview, Note, SettingsResponse } from '../types';
 import { openFeed } from '../navigation';
 import { faviconUrl, weatherIcon } from '../presentation';
 import FeedPreviewDialog from './FeedPreviewDialog.vue';
 
-const data = ref({ notes: [], todos: [], feeds: [], weather: null });
-const settings = ref({ availableFeeds: [], categories: [] });
-const statistics = ref(null);
+const data = ref<DashboardResponse>({ notes: [], todos: [], feeds: [], weather: null });
+const settings = ref<SettingsResponse>({ subscriptions: [], availableFeeds: [], categories: [], preferences: {} });
+const statistics = ref<DashboardStatistics | null>(null);
 const statisticsLoading = ref(true);
 const statisticsError = ref('');
 const topFeedPeriod = ref(7);
 const feedForm = ref({ url: '', category: '', color: '#337dff', autoPin: false });
 const todo = ref('');
-const activeNote = ref(null);
+const activeNote = ref<Note | null>(null);
 const toast = ref('');
-const failedFavicons = ref(new Set());
-const trendChartScroll = ref(null);
-const previewFeed = ref(null);
-const previewData = ref(null);
+const failedFavicons = ref<Set<string>>(new Set());
+const trendChartScroll = ref<HTMLDivElement | null>(null);
+const previewFeed = ref<Feed | null>(null);
+const previewData = ref<FeedPreview | null>(null);
 const previewLoading = ref(false);
-const noteTimers = new Map();
-let toastTimer;
+const noteTimers = new Map<Note, number>();
+let toastTimer: number | undefined;
 
 const currentNote = computed(() => activeNote.value ?? data.value.notes[0] ?? null);
 const numberFormatter = new Intl.NumberFormat();
@@ -38,7 +39,7 @@ const categoryPalette = [
 
 const categoryRows = computed(() => (statistics.value?.categories ?? []).map((category, index) => ({
     ...category,
-    color: categoryPalette[index % categoryPalette.length],
+    color: categoryPalette[index % categoryPalette.length] ?? '#337dff',
 })));
 const categoryTotal = computed(() => categoryRows.value.reduce((total, category) => total + category.count, 0));
 const categoryGradient = computed(() => {
@@ -71,7 +72,7 @@ const trendChartRight = 18;
 const trendChartTop = 30;
 const trendChartBottom = 58;
 
-function niceTrendStep(maximum) {
+function niceTrendStep(maximum: number): number {
     if (maximum <= 4) {
         return 1;
     }
@@ -105,7 +106,7 @@ const trendAxis = computed(() => {
     };
 });
 
-function trendY(value) {
+function trendY(value: number): number {
     const drawableHeight = trendChartHeight - trendChartTop - trendChartBottom;
 
     return trendChartTop + (drawableHeight - ((value / trendAxis.value.maximum) * drawableHeight));
@@ -138,21 +139,21 @@ const activeTopFeeds = computed(() => (
 ));
 const topFeedMaximum = computed(() => Math.max(1, ...activeTopFeeds.value.map((feed) => feed.count)));
 
-function formatNumber(value) {
+function formatNumber(value: number | null | undefined): string {
     return numberFormatter.format(value ?? 0);
 }
 
-function formatTrendDate(value) {
+function formatTrendDate(value: string): string {
     return new Date(`${value}T12:00:00`)
         .toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })
         .replace(/\./g, '')
         .toUpperCase();
 }
 
-async function load() {
+async function load(): Promise<void> {
     const [dashboardData, settingsData] = await Promise.all([
-        api('/api/dashboard'),
-        api('/api/settings'),
+        api<DashboardResponse>('/api/dashboard'),
+        api<SettingsResponse>('/api/settings'),
     ]);
 
     data.value = dashboardData;
@@ -160,19 +161,19 @@ async function load() {
     activeNote.value = data.value.notes[0] ?? null;
 }
 
-async function scrollTrendToLatest() {
+async function scrollTrendToLatest(): Promise<void> {
     await nextTick();
     if (trendChartScroll.value) {
         trendChartScroll.value.scrollLeft = trendChartScroll.value.scrollWidth;
     }
 }
 
-async function loadStatistics() {
+async function loadStatistics(): Promise<void> {
     statisticsLoading.value = true;
     statisticsError.value = '';
 
     try {
-        statistics.value = await api('/api/dashboard/statistics');
+        statistics.value = await api<DashboardStatistics>('/api/dashboard/statistics');
         await scrollTrendToLatest();
     } catch (error) {
         statisticsError.value = error instanceof Error ? error.message : 'Could not load statistics';
@@ -181,7 +182,7 @@ async function loadStatistics() {
     }
 }
 
-async function refreshFeedManagement() {
+async function refreshFeedManagement(): Promise<void> {
     const [dashboardData, settingsData] = await Promise.all([
         api('/api/dashboard'),
         api('/api/settings'),
@@ -192,7 +193,7 @@ async function refreshFeedManagement() {
     loadStatistics().catch(() => {});
 }
 
-function showToast(message) {
+function showToast(message: string): void {
     toast.value = message;
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
@@ -200,15 +201,15 @@ function showToast(message) {
     }, 1800);
 }
 
-async function saveNote(note) {
+async function saveNote(note: Note): Promise<void> {
     const path = note.uuid ? `/api/notes/${note.uuid}` : '/api/notes';
     const method = note.uuid ? 'PATCH' : 'POST';
-    const result = await api(path, { method, body: note });
+    const result = await api<{ item: Note }>(path, { method, body: note });
     Object.assign(note, result.item);
     showToast('Note saved');
 }
 
-function queueNoteSave(note) {
+function queueNoteSave(note: Note): void {
     window.clearTimeout(noteTimers.get(note));
     noteTimers.set(note, window.setTimeout(() => {
         noteTimers.delete(note);
@@ -216,7 +217,7 @@ function queueNoteSave(note) {
     }, 600));
 }
 
-async function removeNote(note) {
+async function removeNote(note: Note): Promise<void> {
     window.clearTimeout(noteTimers.get(note));
     noteTimers.delete(note);
 
@@ -232,7 +233,7 @@ async function removeNote(note) {
     showToast('Note deleted');
 }
 
-function addLocalNote() {
+function addLocalNote(): void {
     const note = {
         uuid: null,
         name: 'New note',
@@ -243,7 +244,7 @@ function addLocalNote() {
     activeNote.value = note;
 }
 
-async function addFeed() {
+async function addFeed(): Promise<void> {
     try {
         await api('/api/settings/feeds', {
             method: 'POST',
@@ -262,13 +263,13 @@ async function addFeed() {
     }
 }
 
-async function openFeedPreview(feed) {
+async function openFeedPreview(feed: Feed): Promise<void> {
     previewFeed.value = feed;
     previewData.value = null;
     previewLoading.value = true;
 
     try {
-        previewData.value = await api(`/api/settings/feeds/${feed.uuid}/preview`);
+        previewData.value = await api<FeedPreview>(`/api/settings/feeds/${feed.uuid}/preview`);
     } catch (error) {
         previewFeed.value = null;
         showToast(error instanceof Error ? error.message : 'Could not load feed preview');
@@ -277,13 +278,13 @@ async function openFeedPreview(feed) {
     }
 }
 
-function closeFeedPreview() {
+function closeFeedPreview(): void {
     previewFeed.value = null;
     previewData.value = null;
     previewLoading.value = false;
 }
 
-async function followFeed(feed) {
+async function followFeed(feed: Feed): Promise<void> {
     try {
         await api(`/api/settings/feeds/${feed.uuid}/follow`, {
             method: 'POST',
@@ -300,25 +301,25 @@ async function followFeed(feed) {
     }
 }
 
-async function addTodo() {
+async function addTodo(): Promise<void> {
     if (todo.value.trim().length < 3) return;
-    const result = await api('/api/checklist', { method: 'POST', body: { item: todo.value } });
+    const result = await api<{ item: ChecklistItem }>('/api/checklist', { method: 'POST', body: { item: todo.value } });
     data.value.todos.unshift(result.item);
     todo.value = '';
 }
 
-async function toggleTodo(item) {
-    const result = await api(`/api/checklist/${item.uuid}`, { method: 'PATCH' });
+async function toggleTodo(item: ChecklistItem): Promise<void> {
+    const result = await api<{ item: ChecklistItem }>(`/api/checklist/${item.uuid}`, { method: 'PATCH' });
     Object.assign(item, result.item);
 }
 
-function markFaviconFailed(key) {
+function markFaviconFailed(key: string): void {
     const failed = new Set(failedFavicons.value);
     failed.add(key);
     failedFavicons.value = failed;
 }
 
-function showFavicon(feed) {
+function showFavicon(feed: DashboardFeed): boolean {
     return feed.url && faviconUrl(feed.url) !== '' && !failedFavicons.value.has(feed.source);
 }
 

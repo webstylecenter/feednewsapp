@@ -95,3 +95,35 @@ export interface AdminResponse {
         feed: string | null;
     }>;
 }
+
+export interface Note {
+    uuid: string | null;
+    name: string;
+    content: string;
+    position: number;
+}
+
+export interface DashboardFeed extends Feed {
+    source: string;
+    itemCount: number;
+}
+
+export interface DashboardResponse {
+    notes: Note[];
+    todos: ChecklistItem[];
+    feeds: DashboardFeed[];
+    weather: WeatherForecast | null;
+}
+
+export interface DashboardStatistics {
+    totals: {
+        items: number;
+        unread: number;
+        opened: number;
+        pinned: number;
+    };
+    categories: Array<{ name: string; count: number }>;
+    daily: Array<{ date: string; count: number }>;
+    topFeeds: Array<{ name: string; count: number }>;
+    topFeeds7Days: Array<{ name: string; count: number }>;
+}
