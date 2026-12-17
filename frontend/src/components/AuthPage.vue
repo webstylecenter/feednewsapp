@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { api } from '../api.js';
+import { api } from '../api';
 
 const props = defineProps({
     oauth: { type: Object, default: () => ({}) },

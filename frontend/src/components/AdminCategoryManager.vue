@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue';
-import { api } from '../api.js';
+import { api } from '../api';
 
 const props = defineProps({ categories: { type: Array, required: true } });
 const emit = defineEmits(['changed', 'notify']);

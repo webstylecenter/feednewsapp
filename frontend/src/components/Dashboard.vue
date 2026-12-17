@@ -1,8 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { api } from '../api.js';
-import { openFeed } from '../navigation.js';
-import { faviconUrl, weatherIcon } from '../presentation.js';
+import { api } from '../api';
+import { openFeed } from '../navigation';
+import { faviconUrl, weatherIcon } from '../presentation';
 import FeedPreviewDialog from './FeedPreviewDialog.vue';
 
 const data = ref({ notes: [], todos: [], feeds: [], weather: null });

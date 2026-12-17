@@ -1,10 +1,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { api } from '../api.js';
-import { applyTheme } from '../theme.js';
+import { api } from '../api';
+import { applyTheme } from '../theme';
 import Dashboard from './Dashboard.vue';
 import ArticleReader from './ArticleReader.vue';
-import { faviconUrl, weatherIcon } from '../presentation.js';
+import { faviconUrl, weatherIcon } from '../presentation';
 
 const props = defineProps({
     user: { type: Object, required: true },

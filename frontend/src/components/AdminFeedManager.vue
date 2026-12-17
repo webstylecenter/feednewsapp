@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
-import { api } from '../api.js';
-import { faviconUrl } from '../presentation.js';
+import { api } from '../api';
+import { faviconUrl } from '../presentation';
 
 defineProps({
     feeds: { type: Array, required: true },

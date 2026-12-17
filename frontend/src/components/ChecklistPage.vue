@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { api } from '../api.js';
+import { api } from '../api';
 
 const emit = defineEmits(['navigate']);
 const items = ref([]);

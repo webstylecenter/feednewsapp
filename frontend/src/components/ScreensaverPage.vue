@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { api } from '../api.js';
+import { api } from '../api';
 
 const emit = defineEmits(['navigate']);
 const time = ref(new Date());

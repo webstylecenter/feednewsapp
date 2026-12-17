@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { api, setCsrfToken } from './api.js';
+import { api, setCsrfToken } from './api';
 import AuthPage from './components/AuthPage.vue';
 import ChecklistPage from './components/ChecklistPage.vue';
 import DashboardPage from './components/DashboardPage.vue';

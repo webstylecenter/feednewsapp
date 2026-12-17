@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { api } from '../api.js';
-import { faviconUrl } from '../presentation.js';
+import { api } from '../api';
+import { faviconUrl } from '../presentation';
 import AdminCategoryManager from './AdminCategoryManager.vue';
 import AdminFeedManager from './AdminFeedManager.vue';
 import FeedPreviewDialog from './FeedPreviewDialog.vue';

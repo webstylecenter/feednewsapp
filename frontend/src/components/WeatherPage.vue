@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { api } from '../api.js';
-import { weatherIcon } from '../presentation.js';
+import { api } from '../api';
+import { weatherIcon } from '../presentation';
 
 const emit = defineEmits(['navigate']);
 const forecast = ref(null);

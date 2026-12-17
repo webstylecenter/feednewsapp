@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { api } from '../api.js';
+import { api } from '../api';
 
 defineProps({ user: { type: Object, required: true } });
 const emit = defineEmits(['finish', 'navigate']);
