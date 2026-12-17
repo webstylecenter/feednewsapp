@@ -1,7 +1,10 @@
 import { api } from '../../api';
+import type { DashboardResponse } from '../../types';
+
+type AddPanel = HTMLDivElement & { syncFromOriginal?: () => void };
 import { getTheme, toggleTheme } from '../../theme';
 
-const icons = {
+const icons: Record<string, string> = {
     recent: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6M4 4v4.6h4.6"/><path d="M12 8v4l2.8 1.8"/></svg>',
     history: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14v12H5z"/><path d="M8 3.5h8M8 10h8M8 14h5"/></svg>',
     filter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
@@ -11,7 +14,7 @@ const icons = {
 
 let enhanceFrame = 0;
 
-function decorateButton(button, action, label) {
+function decorateButton(button: HTMLButtonElement, action: string, label: string): void {
     if (button.dataset.glassDecorated === 'true') return;
 
     button.dataset.glassAction = action;
@@ -19,14 +22,14 @@ function decorateButton(button, action, label) {
     button.innerHTML = `<span class="glass-nav-icon">${icons[action]}</span><span class="glass-nav-label">${label}</span>`;
 }
 
-function tagName(option) {
+function tagName(option: HTMLOptionElement): string {
     return option?.textContent?.replace(/\s+\(\d+\)\s*$/, '').trim() || '';
 }
 
-function tagColor(shell, option) {
+function tagColor(shell: HTMLElement, option: HTMLOptionElement): string {
     const name = tagName(option);
 
-    for (const button of shell.querySelectorAll('.tag-option[style*="--tag-color"]')) {
+    for (const button of shell.querySelectorAll<HTMLElement>('.tag-option[style*="--tag-color"]')) {
         if (button.textContent.trim() === name) {
             return button.style.getPropertyValue('--tag-color').trim();
         }
@@ -35,13 +38,13 @@ function tagColor(shell, option) {
     return '';
 }
 
-function closePanels(sidebar, except = '') {
+function closePanels(sidebar: HTMLElement, except = ''): void {
     for (const className of ['glass-search-open', 'glass-filter-open', 'glass-add-open']) {
         if (className !== except) sidebar.classList.remove(className);
     }
 }
 
-function openFeed(source) {
+function openFeed(source: string): void {
     const path = `/feed/${encodeURIComponent(source)}`;
     if (window.location.pathname !== path) {
         window.history.pushState({}, '', path);
@@ -49,11 +52,11 @@ function openFeed(source) {
     window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-function ensureThemeToggle(shell) {
-    const headerActions = shell.querySelector('.header-actions');
+function ensureThemeToggle(shell: HTMLElement): void {
+    const headerActions = shell.querySelector<HTMLElement>('.header-actions');
     if (!headerActions) return;
 
-    let button = headerActions.querySelector('[data-theme-toggle]');
+    let button = headerActions.querySelector<HTMLButtonElement>('[data-theme-toggle]');
     if (!button) {
         button = document.createElement('button');
         button.type = 'button';
@@ -69,15 +72,15 @@ function ensureThemeToggle(shell) {
     syncThemeToggle(button);
 }
 
-function syncThemeToggle(button) {
+function syncThemeToggle(button: HTMLButtonElement): void {
     const theme = getTheme();
     button.textContent = theme === 'dark' ? '☀' : '☾';
     button.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
     button.setAttribute('aria-label', button.title);
 }
 
-function ensureActiveTagBar(sidebar, select) {
-    let bar = sidebar.querySelector('.glass-active-tag');
+function ensureActiveTagBar(sidebar: HTMLElement, select: HTMLSelectElement): HTMLDivElement {
+    let bar = sidebar.querySelector<HTMLDivElement>('.glass-active-tag');
     if (bar) return bar;
 
     bar = document.createElement('div');
@@ -87,7 +90,7 @@ function ensureActiveTagBar(sidebar, select) {
         <strong class="glass-active-tag-label"></strong>
         <button type="button" class="glass-active-tag-clear" aria-label="Clear tag filter">×</button>
     `;
-    bar.querySelector('.glass-active-tag-clear').addEventListener('click', () => {
+    bar.querySelector<HTMLButtonElement>('.glass-active-tag-clear')?.addEventListener('click', () => {
         select.value = '';
         select.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -96,7 +99,7 @@ function ensureActiveTagBar(sidebar, select) {
     return bar;
 }
 
-function syncTagState(sidebar, select, button, shell) {
+function syncTagState(sidebar: HTMLElement, select: HTMLSelectElement, button: HTMLButtonElement, shell: HTMLElement): void {
     const selectedOption = select.selectedOptions[0];
     const hasTag = select.value !== '';
     const activeBar = ensureActiveTagBar(sidebar, select);
@@ -108,22 +111,22 @@ function syncTagState(sidebar, select, button, shell) {
     activeBar.classList.toggle('visible', hasTag);
 
     if (hasTag && selectedOption) {
-        const label = activeBar.querySelector('.glass-active-tag-label');
+        const label = activeBar.querySelector<HTMLElement>('.glass-active-tag-label');
         const name = tagName(selectedOption);
         const color = tagColor(shell, selectedOption) || 'var(--blue)';
 
-        if (label.textContent !== name) label.textContent = name;
+        if (label && label.textContent !== name) label.textContent = name;
         if (activeBar.style.getPropertyValue('--tag-color') !== color) {
             activeBar.style.setProperty('--tag-color', color);
         }
     }
 
-    for (const option of sidebar.querySelectorAll('.glass-tag-option')) {
+    for (const option of sidebar.querySelectorAll<HTMLButtonElement>('.glass-tag-option')) {
         option.classList.toggle('active', option.dataset.value === select.value);
     }
 }
 
-function renderTagOptions(sidebar, select, panel, shell) {
+function renderTagOptions(sidebar: HTMLElement, select: HTMLSelectElement, panel: HTMLElement, shell: HTMLElement): void {
     const options = Array.from(select.options).filter((option) => option.value !== '');
     const signature = options.map((option) => `${option.value}:${option.textContent}:${tagColor(shell, option)}`).join('|');
     if (panel.dataset.optionsSignature === signature) return;
@@ -148,7 +151,7 @@ function renderTagOptions(sidebar, select, panel, shell) {
         panel.append(empty);
     }
 
-    for (const button of panel.querySelectorAll('.glass-tag-option')) {
+    for (const button of panel.querySelectorAll<HTMLButtonElement>('.glass-tag-option')) {
         button.addEventListener('click', () => {
             select.value = button.dataset.value || '';
             select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -157,22 +160,22 @@ function renderTagOptions(sidebar, select, panel, shell) {
     }
 }
 
-function activateFilterTab(panel, tab) {
+function activateFilterTab(panel: HTMLElement, tab: string): void {
     panel.dataset.activeTab = tab;
-    for (const button of panel.querySelectorAll('.glass-filter-tabs button')) {
+    for (const button of panel.querySelectorAll<HTMLButtonElement>('.glass-filter-tabs button')) {
         const active = button.dataset.filterTab === tab;
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', active ? 'true' : 'false');
     }
 }
 
-async function renderFeedOptions(panel, sidebar) {
-    const feedPanel = panel.querySelector('.glass-feed-filter-list');
+async function renderFeedOptions(panel: HTMLElement, sidebar: HTMLElement): Promise<void> {
+    const feedPanel = panel.querySelector<HTMLElement>('.glass-feed-filter-list');
     if (!feedPanel || feedPanel.dataset.loading === 'true') return;
 
     feedPanel.dataset.loading = 'true';
     try {
-        const dashboard = await api('/api/dashboard');
+        const dashboard = await api<DashboardResponse>('/api/dashboard');
         const feeds = dashboard.feeds || [];
         const signature = feeds.map((feed) => `${feed.source}:${feed.name}:${feed.color}`).join('|');
         if (feedPanel.dataset.feedSignature === signature) return;
@@ -184,7 +187,8 @@ async function renderFeedOptions(panel, sidebar) {
             button.className = 'glass-feed-filter-option';
             button.style.setProperty('--feed-color', feed.color || 'var(--blue)');
             button.innerHTML = '<span class="feed-dot"></span><strong></strong>';
-            button.querySelector('strong').textContent = feed.name;
+            const name = button.querySelector<HTMLElement>('strong');
+            if (name) name.textContent = feed.name;
             button.addEventListener('click', () => {
                 sidebar.classList.remove('glass-filter-open');
                 openFeed(feed.source);
@@ -205,8 +209,8 @@ async function renderFeedOptions(panel, sidebar) {
     }
 }
 
-function createFilterPanel(sidebar, select, shell) {
-    let panel = sidebar.querySelector('.glass-filter-panel');
+function createFilterPanel(sidebar: HTMLElement, select: HTMLSelectElement, shell: HTMLElement): HTMLDivElement {
+    let panel = sidebar.querySelector<HTMLDivElement>('.glass-filter-panel');
     if (panel) return panel;
 
     panel = document.createElement('div');
@@ -224,8 +228,8 @@ function createFilterPanel(sidebar, select, shell) {
     `;
     sidebar.append(panel);
 
-    const tagPanel = panel.querySelector('.glass-tag-options');
-    renderTagOptions(sidebar, select, tagPanel, shell);
+    const tagPanel = panel.querySelector<HTMLElement>('.glass-tag-options');
+    if (tagPanel) renderTagOptions(sidebar, select, tagPanel, shell);
 
     for (const button of panel.querySelectorAll('.glass-filter-tabs button')) {
         button.addEventListener('click', () => {
@@ -238,24 +242,24 @@ function createFilterPanel(sidebar, select, shell) {
     return panel;
 }
 
-function findOriginalAddForm(shell) {
-    return Array.from(shell.querySelectorAll('dialog .dialog-form')).find((form) => (
+function findOriginalAddForm(shell: HTMLElement): HTMLFormElement | null {
+    return Array.from(shell.querySelectorAll<HTMLFormElement>('dialog .dialog-form')).find((form) => (
         form.querySelector('h2')?.textContent.trim() === 'Save a link'
     )) || null;
 }
 
-function setFormValue(input, value) {
+function setFormValue(input: HTMLInputElement | HTMLTextAreaElement | null | undefined, value: string): void {
     if (!input) return;
 
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function createAddPanel(sidebar, shell) {
-    let panel = sidebar.querySelector('.glass-add-panel');
+function createAddPanel(sidebar: HTMLElement, shell: HTMLElement): AddPanel {
+    let panel = sidebar.querySelector<AddPanel>('.glass-add-panel');
     if (panel) return panel;
 
-    panel = document.createElement('div');
+    panel = document.createElement('div') as AddPanel;
     panel.className = 'glass-add-panel';
     panel.innerHTML = `
         <form class="glass-add-form">
@@ -270,18 +274,19 @@ function createAddPanel(sidebar, shell) {
     `;
     sidebar.append(panel);
 
-    const form = panel.querySelector('form');
-    const url = form.elements.namedItem('url');
-    const title = form.elements.namedItem('title');
-    const description = form.elements.namedItem('description');
+    const form = panel.querySelector<HTMLFormElement>('form');
+    const url = form?.querySelector<HTMLInputElement>('input[name="url"]');
+    const title = form?.querySelector<HTMLInputElement>('input[name="title"]');
+    const description = form?.querySelector<HTMLTextAreaElement>('textarea[name="description"]');
+    if (!form || !url || !title || !description) return panel;
 
     const syncToOriginal = () => {
         const original = findOriginalAddForm(shell);
         if (!original) return null;
 
-        setFormValue(original.querySelector('input[type="url"]'), url.value);
-        setFormValue(original.querySelectorAll('input')[1], title.value);
-        setFormValue(original.querySelector('textarea'), description.value);
+        setFormValue(original.querySelector<HTMLInputElement>('input[type="url"]'), url.value);
+        setFormValue(original.querySelectorAll<HTMLInputElement>('input')[1], title.value);
+        setFormValue(original.querySelector<HTMLTextAreaElement>('textarea'), description.value);
         return original;
     };
 
@@ -289,9 +294,9 @@ function createAddPanel(sidebar, shell) {
         const original = findOriginalAddForm(shell);
         if (!original) return;
 
-        url.value = original.querySelector('input[type="url"]')?.value || '';
-        title.value = original.querySelectorAll('input')[1]?.value || '';
-        description.value = original.querySelector('textarea')?.value || '';
+        url.value = original.querySelector<HTMLInputElement>('input[type="url"]')?.value || '';
+        title.value = original.querySelectorAll<HTMLInputElement>('input')[1]?.value || '';
+        description.value = original.querySelector<HTMLTextAreaElement>('textarea')?.value || '';
     };
 
     const refreshFromOriginal = () => {
@@ -306,13 +311,13 @@ function createAddPanel(sidebar, shell) {
     form.addEventListener('input', syncToOriginal);
     url.addEventListener('blur', () => {
         const original = syncToOriginal();
-        original?.querySelector('input[type="url"]')?.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+        original?.querySelector<HTMLInputElement>('input[type="url"]')?.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
         refreshFromOriginal();
     });
 
-    panel.querySelector('.glass-metadata-button').addEventListener('click', () => {
+    panel.querySelector<HTMLButtonElement>('.glass-metadata-button')?.addEventListener('click', () => {
         const original = syncToOriginal();
-        const metadataButton = Array.from(original?.querySelectorAll('button[type="button"]') || []).find((button) => (
+        const metadataButton = Array.from(original?.querySelectorAll<HTMLButtonElement>('button[type="button"]') || []).find((button) => (
             button.textContent.trim() === 'Get metadata'
         ));
         metadataButton?.click();
@@ -330,7 +335,7 @@ function createAddPanel(sidebar, shell) {
     return panel;
 }
 
-function ensureReaderLoadingAction(shell) {
+function ensureReaderLoadingAction(shell: HTMLElement): void {
     const loading = shell.querySelector('.reader-loading');
     if (!loading || loading.querySelector('.reader-loading-original')) return;
 
@@ -344,23 +349,23 @@ function ensureReaderLoadingAction(shell) {
     loading.append(button);
 }
 
-function enhanceFeedReader() {
-    const shell = document.querySelector('.reader-shell');
+function enhanceFeedReader(): void {
+    const shell = document.querySelector<HTMLElement>('.reader-shell');
     if (!shell) return;
 
     ensureReaderLoadingAction(shell);
     ensureThemeToggle(shell);
 
-    const sidebar = shell.querySelector('.feed-sidebar');
-    const tabBar = sidebar?.querySelector('.tab-bar');
-    const searchForm = sidebar?.querySelector('.search-form');
-    const tagSelect = sidebar?.querySelector('.sidebar-tools > select');
+    const sidebar = shell.querySelector<HTMLElement>('.feed-sidebar');
+    const tabBar = sidebar?.querySelector<HTMLElement>('.tab-bar');
+    const searchForm = sidebar?.querySelector<HTMLFormElement>('.search-form');
+    const tagSelect = sidebar?.querySelector<HTMLSelectElement>('.sidebar-tools > select');
     if (!sidebar || !tabBar || !searchForm || !tagSelect) return;
 
     shell.classList.add('glass-reader-ready');
     sidebar.classList.add('glass-feed-ready');
 
-    const buttons = Array.from(tabBar.querySelectorAll(':scope > button'));
+    const buttons = Array.from(tabBar.querySelectorAll<HTMLButtonElement>(':scope > button'));
     const recentButton = buttons.find((button) => button.dataset.glassAction === 'recent' || button.textContent.trim() === 'Recent');
     const historyButton = buttons.find((button) => button.dataset.glassAction === 'history' || button.textContent.trim() === 'History');
     const searchButton = buttons.find((button) => button.dataset.glassAction === 'search' || button.textContent.trim() === 'Search');
@@ -380,12 +385,12 @@ function enhanceFeedReader() {
             closePanels(sidebar, opening ? 'glass-search-open' : '');
             sidebar.classList.toggle('glass-search-open', opening);
             if (opening) {
-                window.requestAnimationFrame(() => searchForm.querySelector('input')?.focus());
+                window.requestAnimationFrame(() => searchForm.querySelector<HTMLInputElement>('input')?.focus());
             }
         }, true);
     }
 
-    let filterButton = tabBar.querySelector('[data-glass-action="filter"]');
+    let filterButton = tabBar.querySelector<HTMLButtonElement>('[data-glass-action="filter"]');
     if (!filterButton) {
         filterButton = document.createElement('button');
         filterButton.type = 'button';
@@ -394,7 +399,7 @@ function enhanceFeedReader() {
         tabBar.insertBefore(filterButton, searchButton);
     }
 
-    let addButton = tabBar.querySelector('[data-glass-action="add"]');
+    let addButton = tabBar.querySelector<HTMLButtonElement>('[data-glass-action="add"]');
     if (!addButton) {
         addButton = document.createElement('button');
         addButton.type = 'button';
@@ -404,9 +409,9 @@ function enhanceFeedReader() {
     }
 
     const filterPanel = createFilterPanel(sidebar, tagSelect, shell);
-    const tagPanel = filterPanel.querySelector('.glass-tag-options');
+    const tagPanel = filterPanel.querySelector<HTMLElement>('.glass-tag-options');
     const addPanel = createAddPanel(sidebar, shell);
-    renderTagOptions(sidebar, tagSelect, tagPanel, shell);
+    if (tagPanel) renderTagOptions(sidebar, tagSelect, tagPanel, shell);
     syncTagState(sidebar, tagSelect, filterButton, shell);
 
     if (filterButton.dataset.glassToggleBound !== 'true') {
@@ -429,7 +434,7 @@ function enhanceFeedReader() {
             sidebar.classList.toggle('glass-add-open', opening);
             if (opening) {
                 addPanel.syncFromOriginal?.();
-                window.requestAnimationFrame(() => addPanel.querySelector('input[type="url"]')?.focus());
+                window.requestAnimationFrame(() => addPanel.querySelector<HTMLInputElement>('input[type="url"]')?.focus());
             }
         });
     }
@@ -440,7 +445,7 @@ function enhanceFeedReader() {
     }
 }
 
-function scheduleEnhanceFeedReader() {
+function scheduleEnhanceFeedReader(): void {
     if (enhanceFrame !== 0) return;
 
     enhanceFrame = window.requestAnimationFrame(() => {
@@ -449,7 +454,7 @@ function scheduleEnhanceFeedReader() {
     });
 }
 
-export function setupFeedReaderGlass() {
+export function setupFeedReaderGlass(): void {
     enhanceFeedReader();
 
     const app = document.querySelector('#app');
