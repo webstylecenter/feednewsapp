@@ -23,6 +23,9 @@ export interface Feed {
     source?: string;
     category?: string | null;
     categoryUuid?: string | null;
+    httpErrorStatus?: number | null;
+    httpErrorMessage?: string | null;
+    lastItemAt?: string | null;
 }
 
 export interface Category {
@@ -57,5 +60,38 @@ export interface WeatherForecast {
         weather: string;
         tempMax: number;
         tempMin: number;
+    }>;
+}
+
+export interface Subscription {
+    uuid: string;
+    feed: Feed;
+    color: string;
+    autoPin: boolean;
+}
+
+export interface SettingsResponse {
+    subscriptions: Subscription[];
+    availableFeeds: Feed[];
+    categories: Category[];
+    preferences: {
+        weather_location?: string;
+        google_calendar?: string;
+    };
+}
+
+export interface AdminUser extends User {
+    email: string;
+    lastLogin: string | null;
+}
+
+export interface AdminResponse {
+    users: AdminUser[];
+    errors: Array<{
+        type: string;
+        updatedAt: string;
+        message: string;
+        occurrences: number;
+        feed: string | null;
     }>;
 }
