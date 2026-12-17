@@ -1,14 +1,15 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { api } from '../api';
+import { api, errorMessage } from '../api';
 import { weatherIcon } from '../presentation';
+import type { WeatherForecast } from '../types';
 
-const emit = defineEmits(['navigate']);
-const forecast = ref(null);
+const emit = defineEmits<{ navigate: [path: string] }>();
+const forecast = ref<WeatherForecast | null>(null);
 const error = ref('');
 const radarRevision = ref(Date.now());
 
-function weekday(dayOffset) {
+function weekday(dayOffset: number): string {
     return new Date(Date.now() + dayOffset * 86400000).toLocaleDateString([], {
         weekday: 'long',
     });
@@ -16,10 +17,10 @@ function weekday(dayOffset) {
 
 onMounted(async () => {
     try {
-        forecast.value = (await api('/api/weather')).forecast;
+        forecast.value = (await api<{ forecast: WeatherForecast }>('/api/weather')).forecast;
         radarRevision.value = Date.now();
-    } catch (exception) {
-        error.value = exception.message || 'Could not load the weather forecast.';
+    } catch (exception: unknown) {
+        error.value = errorMessage(exception);
     }
 });
 </script>

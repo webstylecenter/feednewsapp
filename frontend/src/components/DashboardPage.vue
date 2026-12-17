@@ -1,7 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import Dashboard from './Dashboard.vue';
 
-const emit = defineEmits(['navigate']);
+const emit = defineEmits<{ navigate: [path: string] }>();
 </script>
 
 <template>

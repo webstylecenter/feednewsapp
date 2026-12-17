@@ -22,6 +22,12 @@ export interface Feed {
     color: string;
     source?: string;
     category?: string | null;
+    categoryUuid?: string | null;
+}
+
+export interface Category {
+    uuid: string;
+    name: string;
 }
 
 export interface FeedItem {
@@ -29,6 +35,7 @@ export interface FeedItem {
     url: string;
     title: string;
     description?: string | null;
+    feedName?: string | null;
 }
 
 export interface FeedPreview {

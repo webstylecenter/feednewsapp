@@ -1,22 +1,31 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue';
-import { api } from '../api';
+import { ApiError, api, errorMessage, isRecord } from '../api';
+import type { Session } from '../types';
 
-const props = defineProps({
-    oauth: { type: Object, default: () => ({}) },
-    initialMode: { type: String, default: 'login' },
+const props = withDefaults(defineProps<{
+    oauth?: Session['oauth'];
+    initialMode?: 'login' | 'register';
+}>(), {
+    initialMode: 'login',
+    oauth: () => ({}),
 });
-const emit = defineEmits(['authenticated', 'navigate']);
 
-const mode = ref(props.initialMode === 'register' ? 'register' : 'login');
+const emit = defineEmits<{
+    authenticated: [];
+    navigate: [path: string];
+}>();
+
+const mode = ref<'login' | 'register'>(props.initialMode);
 const loading = ref(false);
 const oauthFailed = new URLSearchParams(window.location.search).get('oauth') === 'failed';
 const error = ref(oauthFailed ? 'OAuth sign-in failed. Please try again.' : '');
 const form = ref({ name: '', email: '', password: '', gdpr: false, address: '' });
 
-async function submit() {
+async function submit(): Promise<void> {
     loading.value = true;
     error.value = '';
+
     try {
         if (mode.value === 'login') {
             await api('/api/auth/login', {
@@ -27,9 +36,15 @@ async function submit() {
             await api('/api/auth/register', { method: 'POST', body: form.value });
         }
         emit('authenticated');
-    } catch (exception) {
-        const errors = exception.data?.errors;
-        error.value = errors ? Object.values(errors).join(' ') : exception.message;
+    } catch (exception: unknown) {
+        if (exception instanceof ApiError && isRecord(exception.data) && isRecord(exception.data.errors)) {
+            const errors = Object.values(exception.data.errors).filter(
+                (value): value is string => typeof value === 'string',
+            );
+            error.value = errors.join(' ') || exception.message;
+        } else {
+            error.value = errorMessage(exception);
+        }
     } finally {
         loading.value = false;
     }

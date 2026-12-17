@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { api, setCsrfToken } from './api';
+import type { Session } from './types';
 import AuthPage from './components/AuthPage.vue';
 import ChecklistPage from './components/ChecklistPage.vue';
 import DashboardPage from './components/DashboardPage.vue';
@@ -13,13 +14,13 @@ import ScreensaverPage from './components/ScreensaverPage.vue';
 import SettingsPage from './components/SettingsPage.vue';
 import WeatherPage from './components/WeatherPage.vue';
 
-const session = ref(null);
+const session = ref<Session | null>(null);
 const loading = ref(true);
 const path = ref(window.location.pathname);
 
-async function loadSession() {
+async function loadSession(): Promise<void> {
     try {
-        session.value = await api('/api/auth/session');
+        session.value = await api<Session>('/api/auth/session');
         setCsrfToken(session.value.csrfToken);
     } catch {
         session.value = { user: null, oauth: {}, firstVisit: false, csrfToken: '' };
@@ -29,34 +30,30 @@ async function loadSession() {
     }
 }
 
-function navigate(target) {
+function navigate(target: string): void {
     if (target !== window.location.pathname) {
         window.history.pushState({}, '', target);
     }
     path.value = target;
 }
 
-function onPopState() {
+function onPopState(): void {
     path.value = window.location.pathname;
 }
 
-async function authenticated() {
+async function authenticated(): Promise<void> {
     loading.value = true;
     await loadSession();
-    if (session.value?.firstVisit) {
-        navigate('/introduction');
-    } else {
-        navigate('/');
-    }
+    navigate(session.value?.firstVisit ? '/introduction' : '/');
 }
 
-async function logout() {
+async function logout(): Promise<void> {
     await api('/api/auth/logout', { method: 'POST' });
     session.value = null;
     navigate('/');
 }
 
-function finishIntroduction() {
+function finishIntroduction(): void {
     if (session.value) {
         session.value.firstVisit = false;
     }
@@ -65,7 +62,7 @@ function finishIntroduction() {
 
 onMounted(() => {
     window.addEventListener('popstate', onPopState);
-    loadSession();
+    void loadSession();
 });
 
 onBeforeUnmount(() => window.removeEventListener('popstate', onPopState));
