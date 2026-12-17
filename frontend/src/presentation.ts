@@ -1,4 +1,4 @@
-const weatherNames = {
+const weatherNames: Readonly<Record<string, string>> = {
     clear: 'sun',
     sun: 'sun',
     clouds: 'cloud',
@@ -9,12 +9,12 @@ const weatherNames = {
     unknown: 'cloud',
 };
 
-export function weatherIcon(type, blue = false) {
-    const name = weatherNames[type] || 'cloud';
+export function weatherIcon(type: string | null | undefined, blue = false): string {
+    const name = weatherNames[type ?? ''] ?? 'cloud';
     return `/images/${name}${blue ? '-blue' : ''}.png`;
 }
 
-export function faviconUrl(url) {
+export function faviconUrl(url: string): string {
     try {
         const parsed = new URL(url);
         if (!['http:', 'https:'].includes(parsed.protocol)) return '';
@@ -25,7 +25,7 @@ export function faviconUrl(url) {
     }
 }
 
-const feedIcons = [
+const feedIcons: ReadonlyArray<readonly [string, string]> = [
     ['youtube', '▶'],
     ['video', '▶'],
     ['game', '◆'],
@@ -41,11 +41,11 @@ const feedIcons = [
     ['rss', '◔'],
 ];
 
-export function feedIcon(icon) {
-    const value = String(icon || '').trim();
+export function feedIcon(icon: string | null | undefined): string {
+    const value = String(icon ?? '').trim();
     if (value === '') return '•';
     if (!value.includes('fa-') && !value.includes('fa ')) return value;
 
     const normalized = value.toLowerCase();
-    return feedIcons.find(([name]) => normalized.includes(name))?.[1] || '◔';
+    return feedIcons.find(([name]) => normalized.includes(name))?.[1] ?? '◔';
 }

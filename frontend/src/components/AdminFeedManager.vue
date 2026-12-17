@@ -1,27 +1,39 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue';
-import { api } from '../api.js';
-import { faviconUrl } from '../presentation.js';
+import { api, errorMessage } from '../api';
+import { faviconUrl } from '../presentation';
+import type { Category, Feed } from '../types';
 
-defineProps({
-    feeds: { type: Array, required: true },
-    categories: { type: Array, required: true },
-});
-const emit = defineEmits(['changed', 'notify', 'preview']);
-const failedFavicons = ref(new Set());
+defineProps<{
+    feeds: Feed[];
+    categories: Category[];
+}>();
+
+const emit = defineEmits<{
+    changed: [];
+    notify: [message: string, isError?: boolean];
+    preview: [feed: Feed];
+}>();
+const failedFavicons = ref<Set<string>>(new Set());
 const pendingFeedRemoval = ref('');
 
-function markFaviconFailed(uuid) {
+function markFaviconFailed(uuid: string): void {
     const failed = new Set(failedFavicons.value);
     failed.add(uuid);
     failedFavicons.value = failed;
 }
 
-function showFavicon(feed) {
+function showFavicon(feed: Feed): boolean {
     return faviconUrl(feed.url) !== '' && !failedFavicons.value.has(feed.uuid);
 }
 
-async function updateFeedCategory(feed, categoryUuid) {
+function onCategoryChanged(feed: Feed, event: Event): void {
+    if (event.target instanceof HTMLSelectElement) {
+        void updateFeedCategory(feed, event.target.value);
+    }
+}
+
+async function updateFeedCategory(feed: Feed, categoryUuid: string): Promise<void> {
     try {
         await api(`/api/admin/feeds/${feed.uuid}`, {
             method: 'PATCH',
@@ -29,13 +41,13 @@ async function updateFeedCategory(feed, categoryUuid) {
         });
         emit('notify', `${feed.name} updated.`);
         emit('changed');
-    } catch (exception) {
-        emit('notify', exception.message, true);
+    } catch (exception: unknown) {
+        emit('notify', errorMessage(exception), true);
         emit('changed');
     }
 }
 
-async function removeFeed(feed) {
+async function removeFeed(feed: Feed): Promise<void> {
     if (pendingFeedRemoval.value !== feed.uuid) {
         pendingFeedRemoval.value = feed.uuid;
         return;
@@ -46,9 +58,9 @@ async function removeFeed(feed) {
         pendingFeedRemoval.value = '';
         emit('notify', `${feed.name} removed for all users.`);
         emit('changed');
-    } catch (exception) {
+    } catch (exception: unknown) {
         pendingFeedRemoval.value = '';
-        emit('notify', exception.message, true);
+        emit('notify', errorMessage(exception), true);
     }
 }
 </script>
@@ -83,7 +95,7 @@ async function removeFeed(feed) {
                     <span>Category</span>
                     <select
                         :value="feed.categoryUuid || ''"
-                        @change="updateFeedCategory(feed, $event.target.value)"
+                        @change="onCategoryChanged(feed, $event)"
                     >
                         <option value="">Uncategorised</option>
                         <option v-for="category in categories" :key="category.uuid" :value="category.uuid">

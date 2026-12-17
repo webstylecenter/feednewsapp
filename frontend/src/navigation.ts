@@ -1,4 +1,4 @@
-export function openFeed(source) {
+export function openFeed(source: string): void {
     const path = `/feed/${encodeURIComponent(source)}`;
 
     if (window.location.pathname !== path) {
