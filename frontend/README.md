@@ -1,34 +1,50 @@
-# Feednews PWA files
+# FeedNews frontend
 
-Copy the contents of this zip into the frontend project root.
+Vue 3 and Vite frontend written in strict TypeScript.
 
-## Dependency
+## Setup
 
-```bash
-npm install -D vite-plugin-pwa
-```
-
-The supplied `vite.config.js` includes the missing `VitePWA` import and generates the web app manifest during the Vite build.
-
-Remove the two old static manifests to avoid conflicting manifests:
+Requires Node.js 22 and npm.
 
 ```bash
-rm -f public/manifest.json public/manifest.webmanifest
+cd frontend
+npm ci
+npm run dev
 ```
 
-Make sure these are present inside `<head>` in `index.html`:
+With DDEV, the Vite development server proxies API requests to `https://feednews.ddev.site`.
 
-```html
-<meta name="theme-color" content="#337dff">
-<meta name="mobile-web-app-capable" content="yes">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-```
-
-The manifest link and service-worker registration are handled by `vite-plugin-pwa`.
-
-Then build:
+## Quality checks
 
 ```bash
-npm install
+npm run lint
+npm run check
 npm run build
 ```
+
+Run all three checks with:
+
+```bash
+npm run quality
+```
+
+`npm run check` runs `vue-tsc --noEmit` with `tsconfig.json`, including all Vue single-file components. TypeScript `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` must stay enabled. GitHub Actions runs `npm run quality` on pushes.
+
+## Source conventions
+
+- Vue components use `<script setup lang="ts">` with typed props and emits.
+- Application code in `src/` must be TypeScript; do not add JavaScript files.
+- Shared API response interfaces live in `src/types.ts`.
+- Use `api<ResponseType>(path, options)` to specify the expected response; the generic documents the contract and does **not** validate untrusted server data at runtime.
+- Prefer explicitly typed refs and nullable properties over `any`, non-null assertions or suppressed diagnostics.
+- Catch thrown values as `unknown`; use `errorMessage()` or `ApiError` when the response status or data matters.
+- Keep request and response types aligned with backend API changes.
+
+## Production build
+
+```bash
+npm ci
+npm run quality
+```
+
+Vite writes hashed build assets into `backend/public/build/`, and `vite-plugin-pwa` generates the web app manifest and service worker. Do not edit the generated assets manually.
