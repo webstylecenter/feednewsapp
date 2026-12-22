@@ -163,7 +163,7 @@ function youtubeVideoId(url) {
 function youtubeEmbedUrl(url) {
     const videoId = youtubeVideoId(url);
 
-    return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1` : null;
+    return videoId ? `https://www.youtube.com/embed/${videoId}?autoplay=1` : null;
 }
 
 function directImageUrl(url) {
@@ -901,8 +901,8 @@ onBeforeUnmount(() => {
                 :src="currentUrl"
                 :title="currentTitle"
                 referrerpolicy="strict-origin-when-cross-origin"
-                sandbox="allow-scripts allow-same-origin allow-presentation"
-                allow="autoplay; fullscreen; picture-in-picture"
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-storage-access-by-user-activation"
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowfullscreen
             ></iframe>
             <div v-else-if="currentImageUrl" class="reader-image-view">
@@ -932,8 +932,8 @@ onBeforeUnmount(() => {
                 :src="pictureInPictureUrl"
                 :title="pictureInPictureTitle"
                 referrerpolicy="strict-origin-when-cross-origin"
-                sandbox="allow-scripts allow-same-origin allow-presentation"
-                allow="autoplay; fullscreen; picture-in-picture"
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-storage-access-by-user-activation"
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowfullscreen
             ></iframe>
             <div v-else-if="pictureInPictureSource" class="floating-reader-content">
