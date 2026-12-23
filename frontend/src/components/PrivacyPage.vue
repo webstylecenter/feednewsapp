@@ -1,5 +1,5 @@
-<script setup>
-const emit = defineEmits(['navigate']);
+<script setup lang="ts">
+const emit = defineEmits<{ navigate: [path: string] }>();
 </script>
 <template>
     <section class="document-page">

@@ -1,33 +1,34 @@
-<script setup>
+<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { api } from '../api.js';
-import { faviconUrl } from '../presentation.js';
+import { api, errorMessage } from '../api';
+import { faviconUrl } from '../presentation';
+import type { AdminResponse, AdminUser, Feed, FeedPreview, SettingsResponse, Subscription, User } from '../types';
 import AdminCategoryManager from './AdminCategoryManager.vue';
 import AdminFeedManager from './AdminFeedManager.vue';
 import FeedPreviewDialog from './FeedPreviewDialog.vue';
 
-const props = defineProps({ user: { type: Object, required: true } });
-const emit = defineEmits(['navigate', 'logout']);
-const state = ref({ subscriptions: [], availableFeeds: [], categories: [], preferences: {} });
-const admin = ref(null);
+const props = defineProps<{ user: User }>();
+const emit = defineEmits<{ navigate: [path: string]; logout: [] }>();
+const state = ref<SettingsResponse>({ subscriptions: [], availableFeeds: [], categories: [], preferences: {} });
+const admin = ref<AdminResponse | null>(null);
 const error = ref('');
 const message = ref('');
-const failedFavicons = ref(new Set());
+const failedFavicons = ref<Set<string>>(new Set());
 const form = ref({ url: '', category: '', color: '#337dff', autoPin: false });
-const pendingUserRemoval = ref(null);
-const pendingFeedRemoval = ref(null);
+const pendingUserRemoval = ref<string | null>(null);
+const pendingFeedRemoval = ref<string | null>(null);
 const editingSubscriptionUuid = ref('');
-const previewFeed = ref(null);
-const previewData = ref(null);
+const previewFeed = ref<Feed | null>(null);
+const previewData = ref<FeedPreview | null>(null);
 const previewLoading = ref(false);
-let notificationTimer;
+let notificationTimer: number | undefined;
 
-async function load() {
-    state.value = await api('/api/settings');
-    if (props.user.isAdmin) admin.value = await api('/api/admin');
+async function load(): Promise<void> {
+    state.value = await api<SettingsResponse>('/api/settings');
+    if (props.user.isAdmin) admin.value = await api<AdminResponse>('/api/admin');
 }
 
-function notify(messageText, isError = false) {
+function notify(messageText: string, isError = false): void {
     if (isError) {
         error.value = messageText;
         message.value = '';
@@ -43,17 +44,17 @@ function notify(messageText, isError = false) {
     }, 2400);
 }
 
-function markFaviconFailed(key) {
+function markFaviconFailed(key: string): void {
     const failed = new Set(failedFavicons.value);
     failed.add(key);
     failedFavicons.value = failed;
 }
 
-function showFavicon(key, url) {
+function showFavicon(key: string, url: string): boolean {
     return faviconUrl(url) !== '' && !failedFavicons.value.has(key);
 }
 
-function formatLastItem(value) {
+function formatLastItem(value: string | null | undefined): string {
     if (!value) return 'No items received yet';
 
     return `Latest item: ${new Date(value).toLocaleString('nl-NL', {
@@ -62,20 +63,26 @@ function formatLastItem(value) {
     })}`;
 }
 
-function showFeedError(feed) {
+function showFeedError(feed: Feed): void {
     if (!feed.httpErrorStatus) return;
 
     notify(feed.httpErrorMessage || `Feed returned HTTP ${feed.httpErrorStatus}.`, true);
 }
 
-function toggleFeedEditor(subscription) {
+function toggleFeedEditor(subscription: Subscription): void {
     editingSubscriptionUuid.value = editingSubscriptionUuid.value === subscription.uuid
         ? ''
         : subscription.uuid;
     pendingFeedRemoval.value = null;
 }
 
-async function addFeed() {
+function onPreferenceChanged(setting: keyof SettingsResponse['preferences'], event: Event): void {
+    if (event.target instanceof HTMLInputElement) {
+        void savePreference(setting, event.target.value);
+    }
+}
+
+async function addFeed(): Promise<void> {
     error.value = '';
     message.value = '';
     try {
@@ -91,33 +98,33 @@ async function addFeed() {
         form.value.url = '';
         notify('Feed added.');
         await load();
-    } catch (exception) {
-        notify(exception.message, true);
+    } catch (exception: unknown) {
+        notify(errorMessage(exception), true);
     }
 }
 
-async function openFeedPreview(feed) {
+async function openFeedPreview(feed: Feed): Promise<void> {
     previewFeed.value = feed;
     previewData.value = null;
     previewLoading.value = true;
 
     try {
-        previewData.value = await api(`/api/settings/feeds/${feed.uuid}/preview`);
-    } catch (exception) {
+        previewData.value = await api<FeedPreview>(`/api/settings/feeds/${feed.uuid}/preview`);
+    } catch (exception: unknown) {
         previewFeed.value = null;
-        notify(exception.message, true);
+        notify(errorMessage(exception), true);
     } finally {
         previewLoading.value = false;
     }
 }
 
-function closeFeedPreview() {
+function closeFeedPreview(): void {
     previewFeed.value = null;
     previewData.value = null;
     previewLoading.value = false;
 }
 
-async function follow(feed) {
+async function follow(feed: Feed): Promise<void> {
     try {
         await api(`/api/settings/feeds/${feed.uuid}/follow`, {
             method: 'POST',
@@ -126,12 +133,12 @@ async function follow(feed) {
         closeFeedPreview();
         notify(`${feed.name} added.`);
         await load();
-    } catch (exception) {
-        notify(exception.message, true);
+    } catch (exception: unknown) {
+        notify(errorMessage(exception), true);
     }
 }
 
-async function update(subscription) {
+async function update(subscription: Subscription): Promise<void> {
     await api(`/api/settings/feeds/${subscription.uuid}`, {
         method: 'PATCH',
         body: { color: subscription.color, autoPin: subscription.autoPin },
@@ -141,7 +148,7 @@ async function update(subscription) {
     notify(`${subscription.feed.name} updated.`);
 }
 
-async function remove(subscription) {
+async function remove(subscription: Subscription): Promise<void> {
     if (pendingFeedRemoval.value !== subscription.uuid) {
         pendingFeedRemoval.value = subscription.uuid;
         return;
@@ -153,23 +160,23 @@ async function remove(subscription) {
         pendingFeedRemoval.value = null;
         notify(`${subscription.feed.name} removed.`);
         await load();
-    } catch (exception) {
+    } catch (exception: unknown) {
         pendingFeedRemoval.value = null;
-        notify(exception.message, true);
+        notify(errorMessage(exception), true);
     }
 }
 
-async function savePreference(setting, value) {
+async function savePreference(setting: keyof SettingsResponse['preferences'], value: string): Promise<void> {
     try {
         await api(`/api/settings/preferences/${encodeURIComponent(setting)}`, { method: 'PUT', body: { value } });
         state.value.preferences[setting] = value;
         notify('Preference saved.');
-    } catch (exception) {
-        notify(exception.message, true);
+    } catch (exception: unknown) {
+        notify(errorMessage(exception), true);
     }
 }
 
-async function removeUser(user) {
+async function removeUser(user: AdminUser): Promise<void> {
     if (pendingUserRemoval.value !== user.uuid) {
         pendingUserRemoval.value = user.uuid;
         return;
@@ -177,10 +184,10 @@ async function removeUser(user) {
 
     await api(`/api/admin/users/${user.uuid}`, { method: 'DELETE' });
     pendingUserRemoval.value = null;
-    admin.value = await api('/api/admin');
+    admin.value = await api<AdminResponse>('/api/admin');
 }
 
-onMounted(load);
+onMounted(() => { void load(); });
 onBeforeUnmount(() => window.clearTimeout(notificationTimer));
 </script>
 
@@ -201,11 +208,11 @@ onBeforeUnmount(() => window.clearTimeout(notificationTimer));
                             type="text"
                             maxlength="120"
                             placeholder="Eindhoven, NL"
-                            @change="savePreference('weather_location', $event.target.value)"
+                            @change="onPreferenceChanged('weather_location', $event)"
                         >
                     </label>
                     <label class="wide">Google Calendar embed URL
-                        <input :value="state.preferences.google_calendar || ''" type="url" placeholder="https://calendar.google.com/..." @change="savePreference('google_calendar', $event.target.value)">
+                        <input :value="state.preferences.google_calendar || ''" type="url" placeholder="https://calendar.google.com/..." @change="onPreferenceChanged('google_calendar', $event)">
                     </label>
                 </div>
             </section>

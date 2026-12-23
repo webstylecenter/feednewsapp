@@ -1,57 +1,59 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { api } from '../api.js';
+import { api, errorMessage } from '../api';
+import type { ChecklistItem } from '../types';
 
-const emit = defineEmits(['navigate']);
-const items = ref([]);
+const emit = defineEmits<{ navigate: [path: string] }>();
+const items = ref<ChecklistItem[]>([]);
 const todo = ref('');
 const loading = ref(true);
 const saving = ref(false);
 const error = ref('');
 
-async function load() {
+async function load(): Promise<void> {
     loading.value = true;
     error.value = '';
 
     try {
-        items.value = (await api('/api/checklist')).items;
-    } catch (exception) {
-        error.value = exception.message || 'Could not load the checklist.';
+        const response = await api<{ items: ChecklistItem[] }>('/api/checklist');
+        items.value = response.items;
+    } catch (exception: unknown) {
+        error.value = errorMessage(exception);
     } finally {
         loading.value = false;
     }
 }
 
-async function addTodo() {
+async function addTodo(): Promise<void> {
     if (todo.value.trim().length < 3 || saving.value) return;
 
     saving.value = true;
     error.value = '';
 
     try {
-        const result = await api('/api/checklist', {
+        const result = await api<{ item: ChecklistItem }>('/api/checklist', {
             method: 'POST',
             body: { item: todo.value.trim() },
         });
         items.value.unshift(result.item);
         todo.value = '';
-    } catch (exception) {
-        error.value = exception.message || 'Could not add the todo.';
+    } catch (exception: unknown) {
+        error.value = errorMessage(exception);
     } finally {
         saving.value = false;
     }
 }
 
-async function toggleTodo(item) {
+async function toggleTodo(item: ChecklistItem): Promise<void> {
     try {
-        const result = await api(`/api/checklist/${item.id}`, { method: 'PATCH' });
+        const result = await api<{ item: ChecklistItem }>(`/api/checklist/${item.uuid}`, { method: 'PATCH' });
         Object.assign(item, result.item);
-    } catch (exception) {
-        error.value = exception.message || 'Could not update the todo.';
+    } catch (exception: unknown) {
+        error.value = errorMessage(exception);
     }
 }
 
-onMounted(load);
+onMounted(() => { void load(); });
 </script>
 
 <template>

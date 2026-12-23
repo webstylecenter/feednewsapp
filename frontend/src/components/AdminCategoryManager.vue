@@ -1,11 +1,15 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from 'vue';
-import { api } from '../api.js';
+import { api, errorMessage } from '../api';
+import type { Category } from '../types';
 
-const props = defineProps({ categories: { type: Array, required: true } });
-const emit = defineEmits(['changed', 'notify']);
+const props = defineProps<{ categories: Category[] }>();
+const emit = defineEmits<{
+    changed: [];
+    notify: [message: string, isError?: boolean];
+}>();
 const categoryName = ref('');
-const categoryEdits = ref({});
+const categoryEdits = ref<Record<string, string>>({});
 const pendingCategoryRemoval = ref('');
 
 watch(
@@ -16,7 +20,7 @@ watch(
     { immediate: true },
 );
 
-async function createCategory() {
+async function createCategory(): Promise<void> {
     try {
         await api('/api/admin/categories', {
             method: 'POST',
@@ -25,12 +29,12 @@ async function createCategory() {
         categoryName.value = '';
         emit('notify', 'Category added.');
         emit('changed');
-    } catch (exception) {
-        emit('notify', exception.message, true);
+    } catch (exception: unknown) {
+        emit('notify', errorMessage(exception), true);
     }
 }
 
-async function updateCategory(category) {
+async function updateCategory(category: Category): Promise<void> {
     try {
         await api(`/api/admin/categories/${category.uuid}`, {
             method: 'PATCH',
@@ -38,12 +42,12 @@ async function updateCategory(category) {
         });
         emit('notify', 'Category updated.');
         emit('changed');
-    } catch (exception) {
-        emit('notify', exception.message, true);
+    } catch (exception: unknown) {
+        emit('notify', errorMessage(exception), true);
     }
 }
 
-async function removeCategory(category) {
+async function removeCategory(category: Category): Promise<void> {
     if (pendingCategoryRemoval.value !== category.uuid) {
         pendingCategoryRemoval.value = category.uuid;
         return;
@@ -54,9 +58,9 @@ async function removeCategory(category) {
         pendingCategoryRemoval.value = '';
         emit('notify', 'Category removed. Feeds in this category are now uncategorised.');
         emit('changed');
-    } catch (exception) {
+    } catch (exception: unknown) {
         pendingCategoryRemoval.value = '';
-        emit('notify', exception.message, true);
+        emit('notify', errorMessage(exception), true);
     }
 }
 </script>

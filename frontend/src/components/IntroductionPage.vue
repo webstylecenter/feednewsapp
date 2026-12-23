@@ -1,24 +1,25 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { api } from '../api.js';
+import { api } from '../api';
+import type { Category, Feed, User } from '../types';
 
-defineProps({ user: { type: Object, required: true } });
-const emit = defineEmits(['finish', 'navigate']);
+defineProps<{ user: User }>();
+const emit = defineEmits<{ finish: []; navigate: [path: string] }>();
 const step = ref(0);
-const settings = ref({ availableFeeds: [], categories: [] });
-const followed = ref(new Set());
+const settings = ref<{ availableFeeds: Feed[]; categories: Category[] }>({ availableFeeds: [], categories: [] });
+const followed = ref<Set<string>>(new Set());
 
-async function load() {
-    settings.value = await api('/api/settings');
+async function load(): Promise<void> {
+    settings.value = await api<{ availableFeeds: Feed[]; categories: Category[] }>('/api/settings');
 }
 
-async function follow(feed) {
+async function follow(feed: Feed): Promise<void> {
     if (followed.value.has(feed.uuid)) return;
     await api(`/api/settings/feeds/${feed.uuid}/follow`, { method: 'POST', body: { color: feed.color } });
     followed.value = new Set([...followed.value, feed.uuid]);
 }
 
-onMounted(load);
+onMounted(() => { void load(); });
 </script>
 
 <template>

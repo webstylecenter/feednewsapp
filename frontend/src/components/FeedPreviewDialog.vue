@@ -1,11 +1,20 @@
-<script setup>
-defineProps({
-    feed: { type: Object, default: null },
-    preview: { type: Object, default: null },
-    loading: { type: Boolean, default: false },
+<script setup lang="ts">
+import type { Feed, FeedPreview } from '../types';
+
+withDefaults(defineProps<{
+    feed?: Feed | null;
+    preview?: FeedPreview | null;
+    loading?: boolean;
+}>(), {
+    feed: null,
+    preview: null,
+    loading: false,
 });
 
-defineEmits(['close', 'subscribe']);
+defineEmits<{
+    close: [];
+    subscribe: [feed: Feed];
+}>();
 </script>
 
 <template>
